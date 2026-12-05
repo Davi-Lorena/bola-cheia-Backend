@@ -30,7 +30,7 @@ class SessionService {
 
         const {secret, expiresIn} = authConfig.jwt
 
-        const token = sign({user: user.email}, secret, {
+        const token = sign({email: user.email}, secret, {
             subject: user.id,
             expiresIn
         })
