@@ -17,15 +17,38 @@ interface FiltrosJogadores {
 }
 
 class JogadoresService {
+
+    // Não deixa cadastrar o mesmo jogador (mesmo nome e mesmo time) duas vezes para o mesmo usuário.
+    // No update, "ignorarId" evita comparar o jogador com ele mesmo
+    private async verificarDuplicado(userId: string, nome: string, time: string, ignorarId?: string) {
+        const jogadores = await prisma.jogador.findMany({
+            where: { userId, NOT: ignorarId ? { id: ignorarId } : undefined },
+            select: { nome: true, time: true }
+        })
+
+        const nomeBusca = nome.trim().toLowerCase()
+        const timeBusca = time.trim().toLowerCase()
+
+        const duplicado = jogadores.some((jogador) =>
+            jogador.nome.trim().toLowerCase() === nomeBusca &&
+            jogador.time.trim().toLowerCase() === timeBusca
+        )
+
+        if (duplicado) {
+            throw new AppError("Esse jogador já está cadastrado!", 409)
+        }
+    }
+
     async create(dados: JogadorData, userId: string) {
 
         const { nome, time, divisao, gols, posicao, fotoUrl } = dados
+        await this.verificarDuplicado(userId, nome, time)
 
         // Campos opcionais que não vieram são salvos como null 
         const jogador = await prisma.jogador.create({
             data: {
-                nome, 
-                time,
+                nome: nome.trim(), 
+                time: time.trim(),
                 divisao,
                 gols,
                 posicao: posicao ?? null,
@@ -85,12 +108,13 @@ class JogadoresService {
         await this.findById(id, userId)
 
         const { nome, time, divisao, gols, posicao, fotoUrl } = dados
+        await this.verificarDuplicado(userId, nome, time, id)
         
         const jogador = await prisma.jogador.update({
             where: { id },
             data: {
-                nome,
-                time,
+                nome: nome.trim(),
+                time: time.trim(),
                 divisao,
                 gols,
                 posicao: posicao ?? null,
